@@ -1,0 +1,6 @@
+{
+  "name": "Aloraibi.Store",
+  "description": "متجر Aloraibi.Store لبيع الاشتراكات الرقمية المتنوعة مثل نتفليكس وكانفا وبإضافة بوابات دفع وسلة متطورة مع لوحة تحكم ذكية وشاملة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

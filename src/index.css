@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Plus Jakarta Sans", "Rubik", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Custom brand color palette - Vibrant Palette theme mappings */
+  --color-aloraibi-dark: #f8fafc; /* Slate 50 background */
+  --color-aloraibi-card: #ffffff; /* White card surface */
+  --color-aloraibi-border: #f1f5f9; /* Slate 100 border */
+  --color-aloraibi-blue: #4f46e5; /* Indigo 600 main primary */
+  --color-aloraibi-cyan: #0891b2; /* Cyan 600 accent */
+  --color-aloraibi-lime: #16a34a; /* Green 600 checkmark */
+
+  /* Custom animation definitions */
+  --animate-spin-slow: spin 10s linear infinite;
+  --animate-slide-in: slide-in 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-up: slide-up 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-fade-in: fade-in 0.25s ease-out;
+
+  @keyframes slide-in {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+  @keyframes slide-up {
+    from {
+      transform: translateY(16px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+@layer utilities {
+  .brand-gradient {
+    background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 50%, #8b5cf6 100%);
+  }
+  .text-brand-gradient {
+    background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 50%, #8b5cf6 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .brand-border-gradient {
+    border-color: #e2e8f0;
+  }
+  .neon-glow {
+    box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.1), 0 8px 10px -6px rgba(79, 70, 229, 0.1);
+  }
+  .neon-glow-lime {
+    box-shadow: 0 10px 25px -5px rgba(22, 163, 74, 0.1);
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f8fafc;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+  border: 2px solid #f8fafc;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-aloraibi-dark);
+}
