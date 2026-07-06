@@ -10,14 +10,16 @@ import { Product } from '../types';
 export interface CartItem {
   product: Product;
   quantity: number;
+  selectedOption?: string;
+  selectedPrice?: number;
 }
 
 interface CartDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   cart: CartItem[];
-  onUpdateQuantity: (productId: string, action: 'add' | 'sub') => void;
-  onRemoveFromCart: (productId: string) => void;
+  onUpdateQuantity: (productId: string, action: 'add' | 'sub', selectedOption?: string) => void;
+  onRemoveFromCart: (productId: string, selectedOption?: string) => void;
   onCheckout: (discountCode: string, discountPercentage: number) => void;
 }
 
@@ -35,7 +37,7 @@ export default function CartDrawer({
   const [couponError, setCouponError] = useState('');
   const [isValidating, setIsValidating] = useState(false);
 
-  const subtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
+  const subtotal = cart.reduce((acc, item) => acc + (item.selectedPrice !== undefined ? item.selectedPrice : item.product.price) * item.quantity, 0);
   const discountAmount = (subtotal * discountPercent) / 100;
   const total = subtotal - discountAmount;
 
@@ -122,7 +124,7 @@ export default function CartDrawer({
             ) : (
               cart.map((item) => (
                 <div 
-                  key={item.product.id}
+                  key={`${item.product.id}-${item.selectedOption || ''}`}
                   className="flex gap-3 bg-white border border-slate-105 hover:border-indigo-200 p-3 rounded-2xl transition-all shadow-sm"
                 >
                   {/* Subscription App Icon Display */}
@@ -142,16 +144,23 @@ export default function CartDrawer({
 
                   {/* Subscription details */}
                   <div className="grow min-w-0">
-                    <h4 className="text-xs font-bold text-slate-900 truncate">{item.product.name}</h4>
-                    <p className="text-[10px] text-slate-400 truncate mt-0.5">{item.product.category}</p>
+                    <h4 className="text-xs font-bold text-slate-900 flex items-center flex-wrap gap-1">
+                      <span>{item.product.name}</span>
+                      {item.selectedOption && (
+                        <span className="text-[9px] font-black bg-indigo-100/60 text-[#4f46e5] px-1.5 py-0.5 rounded">
+                          {item.selectedOption}
+                        </span>
+                      )}
+                    </h4>
+                    <p className="text-[10px] text-slate-400 mt-0.5">{item.product.category}</p>
                     <div className="flex items-center justify-between mt-2">
                       <span className="text-xs font-bold text-indigo-600 font-mono">
-                        {(item.product.price * item.quantity).toFixed(2)} د.ب
+                        {((item.selectedPrice !== undefined ? item.selectedPrice : item.product.price) * item.quantity).toFixed(2)} د.ب
                       </span>
                       {/* Quantity Controls */}
                       <div className="flex items-center bg-slate-50 border border-slate-200/60 rounded-lg text-xs">
                         <button
-                          onClick={() => onUpdateQuantity(item.product.id, 'sub')}
+                          onClick={() => onUpdateQuantity(item.product.id, 'sub', item.selectedOption)}
                           className="px-2 py-1 text-slate-500 hover:text-slate-850 transition-colors"
                           id={`btn-qty-dec-${item.product.id}`}
                         >
@@ -161,7 +170,7 @@ export default function CartDrawer({
                           {item.quantity}
                         </span>
                         <button
-                          onClick={() => onUpdateQuantity(item.product.id, 'add')}
+                          onClick={() => onUpdateQuantity(item.product.id, 'add', item.selectedOption)}
                           className="px-2 py-1 text-slate-500 hover:text-indigo-600 transition-colors"
                           id={`btn-qty-inc-${item.product.id}`}
                         >
@@ -174,7 +183,7 @@ export default function CartDrawer({
                   {/* Delete Button */}
                   <div className="flex items-start">
                     <button
-                      onClick={() => onRemoveFromCart(item.product.id)}
+                      onClick={() => onRemoveFromCart(item.product.id, item.selectedOption)}
                       className="text-slate-400 hover:text-red-500 p-1 bg-slate-50 border border-slate-200/60 rounded-lg transition-colors inline-block"
                       title="احذف من السلة"
                       id={`btn-cart-remove-${item.product.id}`}

@@ -100,7 +100,7 @@ export default function CheckoutModal({
 
     setIsSubmitting(true);
 
-    const subtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+    const subtotal = cart.reduce((sum, item) => sum + (item.selectedPrice !== undefined ? item.selectedPrice : item.product.price) * item.quantity, 0);
     const discountAmount = (subtotal * discountPercentage) / 100;
 
     const orderData = {
@@ -109,9 +109,11 @@ export default function CheckoutModal({
       customerPhone: phone.trim(),
       products: cart.map(item => ({
         id: item.product.id,
-        name: item.product.name,
-        price: item.product.price,
-        quantity: item.quantity
+        name: item.selectedOption ? `${item.product.name} (${item.selectedOption})` : item.product.name,
+        price: item.selectedPrice !== undefined ? item.selectedPrice : item.product.price,
+        quantity: item.quantity,
+        selectedOption: item.selectedOption,
+        selectedPrice: item.selectedPrice
       })),
       subtotal,
       discountCode,
@@ -148,6 +150,10 @@ export default function CheckoutModal({
   const handleWhatsAppNotify = () => {
     if (!orderComplete) return;
     
+    const itemsList = orderComplete.products && orderComplete.products.length > 0
+      ? orderComplete.products.map((p: any) => `- ${p.name} (العدد: ${p.quantity})`).join('\n')
+      : '';
+    
     const text = `مرحباً Aloraibi.Store، لقد قمت بإتمام طلب شراء ودفع عبر بنفت باي!
     
 تفاصيل الطلب الخاص بي:
@@ -155,6 +161,8 @@ export default function CheckoutModal({
 - الاسم الكامل: ${orderComplete.customerName}
 - رقم الهاتف: ${orderComplete.customerPhone}
 - البريد الإلكتروني: ${orderComplete.customerEmail}
+- الاشتراكات المطلوبة:
+${itemsList}
 - المجموع الكلي: ${orderComplete.total.toFixed(2)} د.ب
 
 * يرجى تفعيل اشتراكي في أسرع وقت ممكن. شكراً لكم!`;

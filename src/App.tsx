@@ -10,7 +10,6 @@ import {
   Instagram,
   Plus,
   Minus,
-  Check,
   ShieldCheck,
   Settings,
   HelpCircle,
@@ -49,6 +48,23 @@ export default function App() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [trackerOpen, setTrackerOpen] = useState(false);
+
+  // Tracks selected option index per product (e.g. for IPTV duration prices)
+  const [selectedProductOptions, setSelectedProductOptions] = useState<Record<string, number>>({});
+
+  // Hidden 5x click trigger to access Admin Control Panel
+  const [logoClicks, setLogoClicks] = useState(0);
+
+  const handleLogoClick = () => {
+    setLogoClicks((prev) => {
+      const next = prev + 1;
+      if (next >= 5) {
+        setAdminOpen(true);
+        return 0;
+      }
+      return next;
+    });
+  };
 
   // BenefitPay Checkout Math Hook Parameters
   const [appliedCoupon, setAppliedCoupon] = useState('');
@@ -96,6 +112,14 @@ export default function App() {
         console.error('Failed to parse cached cart', err);
       }
     }
+
+    // Enter administrative panel dynamically via URL link parameter '?admin' or '?control'
+    if (typeof window !== 'undefined') {
+      const searchParams = new URLSearchParams(window.location.search);
+      if (searchParams.has('admin') || searchParams.has('control')) {
+        setAdminOpen(true);
+      }
+    }
   }, []);
 
   // Sync shopping cart to server
@@ -137,17 +161,19 @@ export default function App() {
   };
 
   // Add Item to cart
-  const handleAddToCart = (product: Product) => {
-    const existing = cart.find(item => item.product.id === product.id);
+  const handleAddToCart = (product: Product, selectedOption?: string, selectedPrice?: number) => {
+    const existingIdx = cart.findIndex(item => 
+      item.product.id === product.id && item.selectedOption === selectedOption
+    );
     let updated: CartItem[];
-    if (existing) {
-      updated = cart.map(item =>
-        item.product.id === product.id
+    if (existingIdx !== -1) {
+      updated = cart.map((item, idx) =>
+        idx === existingIdx
           ? { ...item, quantity: item.quantity + 1 }
           : item
       );
     } else {
-      updated = [...cart, { product, quantity: 1 }];
+      updated = [...cart, { product, quantity: 1, selectedOption, selectedPrice }];
     }
     updateCartStateAndCache(updated);
     
@@ -156,16 +182,19 @@ export default function App() {
   };
 
   // Update item quantity
-  const handleUpdateQuantity = (productId: string, action: 'add' | 'sub') => {
-    const existing = cart.find(item => item.product.id === productId);
-    if (!existing) return;
+  const handleUpdateQuantity = (productId: string, action: 'add' | 'sub', selectedOption?: string) => {
+    const existingIdx = cart.findIndex(item => 
+      item.product.id === productId && item.selectedOption === selectedOption
+    );
+    if (existingIdx === -1) return;
 
     let updated: CartItem[];
+    const existing = cart[existingIdx];
     if (action === 'sub' && existing.quantity === 1) {
-      updated = cart.filter(item => item.product.id !== productId);
+      updated = cart.filter((_, idx) => idx !== existingIdx);
     } else {
-      updated = cart.map(item =>
-        item.product.id === productId
+      updated = cart.map((item, idx) =>
+        idx === existingIdx
           ? { ...item, quantity: item.quantity + (action === 'add' ? 1 : -1) }
           : item
       );
@@ -174,8 +203,10 @@ export default function App() {
   };
 
   // Delete/Remove from cart
-  const handleRemoveFromCart = (productId: string) => {
-    const updated = cart.filter(item => item.product.id !== productId);
+  const handleRemoveFromCart = (productId: string, selectedOption?: string) => {
+    const updated = cart.filter(item => 
+      !(item.product.id === productId && item.selectedOption === selectedOption)
+    );
     updateCartStateAndCache(updated);
   };
 
@@ -212,7 +243,7 @@ export default function App() {
   });
 
   const cartItemsCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const cartSubtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+  const cartSubtotal = cart.reduce((sum, item) => sum + (item.selectedPrice !== undefined ? item.selectedPrice : item.product.price) * item.quantity, 0);
   const cartTotal = cartSubtotal - (cartSubtotal * discountPct) / 100;
 
   return (
@@ -226,7 +257,7 @@ export default function App() {
           
           {/* Logo Brand Title */}
           <div className="flex items-center justify-between w-full md:w-auto">
-            <Logo size={56} theme="light" />
+            <Logo size={46} theme="light" />
             
             {/* Small-screen Cart & Menu items Toggle row */}
             <div className="flex items-center gap-2 md:hidden">
@@ -242,7 +273,7 @@ export default function App() {
 
               <button
                 onClick={() => setCartOpen(true)}
-                className="relative bg-slate-50 hover:bg-slate-100 border border-slate-200/60 text-slate-750 p-2.5 rounded-xl transition-all"
+                className="relative bg-slate-50 hover:bg-slate-100 border border-slate-200/60 text-slate-755 p-2.5 rounded-xl transition-all"
                 id="btn-cart-nav-mobile"
               >
                 <ShoppingBag size={18} />
@@ -325,71 +356,11 @@ export default function App() {
       </header>
 
       {/* METAMORPHIC HERO COMPONENT SECTION */}
-      <section className="px-4 py-8 md:py-16 md:px-8 max-w-7xl mx-auto w-full relative">
-        <div className="bg-white border border-slate-100 rounded-3xl p-6 md:p-12 relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-8 shadow-sm">
-          
-          <div className="space-y-4 max-w-xl text-right z-10">
-            <div className="inline-flex items-center gap-1.5 bg-indigo-50 border border-indigo-100/50 px-3.5 py-1.5 rounded-full text-indigo-700 text-[10px] font-bold">
-              <ShieldCheck size={12} strokeWidth={2.5} />
-              <span>اشتراكات رقمية آمنة بضمان معتمد 100% طوال فترة الاستخدام</span>
-            </div>
-            
-            <h2 className="text-xl md:text-3.5xl font-black text-slate-900 leading-tight md:leading-snug">
-              تصفح واشترِ اشتراكاتك <br />
-              <span className="text-brand-gradient">الرقمية المفضلة بأسهل وأسرع الطرق</span>
-            </h2>
-            
-            <p className="text-xs md:text-sm text-slate-500 font-medium leading-relaxed">
-              متجر <span className="text-slate-900 font-black">Aloraibi.Store</span> هو بوابتك المثالية لتوفير اشتراكات نتفليكس 4K، كانفا برو، ويوتيوب بريميوم وغيرها الكثير، بأسعار تنافسية ممتازة ودعم فني سريع عبر الواتساب في مملكة البحرين.
-            </p>
-
-            <div className="pt-2 flex flex-wrap gap-3">
-              <a
-                href="#all-subscriptions"
-                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-6 py-3 rounded-full shadow-lg shadow-indigo-100 hover:shadow-indigo-200/50 transition-all"
-              >
-                تسوق الاشتراكات الرقمية
-              </a>
-              <a
-                href="https://wa.me/97337944904?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%84%20%D9%85%D8%AA%D8%AC%D8%B1%20%D8%A7%D9%84%D8%B9%D8%B1%D9%8A%D8%A8%D9%8A%D8%8C%20%D9%84%D8%AF%D9%8A%20%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%B9%D9%86..."
-                target="_blank"
-                rel="noreferrer"
-                className="bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs px-5 py-3 rounded-full border border-slate-200 transition-all flex items-center gap-1.5"
-              >
-                <Phone size={12} className="text-green-500" />
-                <span>دعم فني واستفسار (واتساب)</span>
-              </a>
-            </div>
-          </div>
-
-          {/* Futuristic Visual Asset Frame mimicking the color gradients */}
-          <div className="w-full max-w-[280px] md:max-w-xs shrink-0 select-none pointer-events-none relative aspect-square">
-            <div className="absolute inset-0 brand-gradient opacity-10 blur-2xl rounded-full"></div>
-            <div className="relative w-full h-full bg-white border border-slate-100 rounded-3xl p-6 flex flex-col justify-between overflow-hidden shadow-md">
-              
-              <div className="flex justify-between items-center bg-slate-50 p-3 rounded-2xl border border-slate-100">
-                <Logo size={40} theme="light" className="origin-right" />
-                <span className="text-[9px] bg-green-50 text-green-600 border border-green-100/65 px-2 py-0.5 rounded-full font-bold font-mono">BH ACTIVE</span>
-              </div>
-
-              {/* Minimalist beautiful vector card details reflecting Bahrain payments */}
-              <div className="space-y-2 mt-4">
-                <span className="text-[10px] text-slate-400 font-bold block">مستحقات البوابة البنكية:</span>
-                <span className="text-lg font-bold font-mono text-indigo-600">BenefitPay BH</span>
-                <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                  <div className="h-full w-4/5 bg-indigo-600"></div>
-                </div>
-                <div className="flex justify-between text-[9px] text-slate-400 pt-1">
-                  <span>سيرفر وطني نشط</span>
-                  <span className="font-mono">IBAN VERIFIED</span>
-                </div>
-              </div>
-              
-              {/* Bahrain subtle banner marker */}
-              <div className="border-t border-slate-100 pt-3 text-[10px] text-slate-400 text-center font-bold">
-                🇧🇭 الموزع الرسمي للاشتراكات في البحرين
-              </div>
-            </div>
+      <section className="px-4 py-6 md:px-8 max-w-7xl mx-auto w-full relative">
+        <div className="bg-white border border-slate-100 rounded-3xl p-6 relative overflow-hidden flex items-center justify-center shadow-sm">
+          <div className="inline-flex items-center gap-1.5 bg-indigo-50 border border-indigo-100/50 px-3.5 py-1.5 rounded-full text-indigo-700 text-[10px] md:text-xs font-bold">
+            <ShieldCheck size={12} strokeWidth={2.5} />
+            <span>اشتراكات رقمية آمنة بضمان معتمد 100% طوال فترة الاستخدام</span>
           </div>
         </div>
       </section>
@@ -444,102 +415,115 @@ export default function App() {
         ) : (
           /* Subscription App Cards Grid */
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6.5">
-            {filteredProducts.map((product) => (
-              <div
-                key={product.id}
-                className="group relative bg-white border border-slate-100 hover:border-indigo-200 rounded-3xl overflow-hidden hover:shadow-md transition-all p-5.5 flex flex-col justify-between"
-              >
-                <div>
-                  {/* Category badging */}
-                  <div className="flex justify-between items-center mb-4">
-                    <span className="text-[10px] font-bold bg-indigo-50 border border-indigo-100/50 text-[#4f46e5] px-2.5 py-1 rounded-full">
-                      {product.category}
-                    </span>
-                    <span className="text-[10px] text-green-600 font-bold flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 bg-green-600 rounded-full animate-ping"></span>
-                      <span>متوفر تفعيل فوري</span>
-                    </span>
-                  </div>
+            {filteredProducts.map((product) => {
+              const hasOptions = product.priceOptions && product.priceOptions.length > 0;
+              const currentOptionIdx = selectedProductOptions[product.id] || 0;
+              const currentPrice = hasOptions ? product.priceOptions![currentOptionIdx].price : product.price;
+              const currentOption = hasOptions ? product.priceOptions![currentOptionIdx] : null;
 
-                  {/* App icon avatar and titles */}
-                  <div className="flex gap-4 mb-4">
-                    <div className="w-14 h-14 bg-indigo-50/70 border border-indigo-100/40 rounded-2xl flex items-center justify-center shrink-0 overflow-hidden">
-                      {product.image ? (
-                        <img
-                          src={product.image}
-                          alt={product.name}
-                          className="w-full h-full object-cover group-hover:scale-110 transition-transform"
-                        />
-                      ) : (
-                        <div className="text-center font-bold font-mono text-sm text-indigo-600 uppercase">
-                          {product.name.slice(0, 2)}
-                        </div>
-                      )}
+              return (
+                <div
+                  key={product.id}
+                  className="group relative bg-white border border-slate-100 hover:border-indigo-200 rounded-3xl overflow-hidden hover:shadow-md transition-all p-5.5 flex flex-col justify-between animate-fade-in"
+                >
+                  <div>
+                    {/* Category badging */}
+                    <div className="flex justify-between items-center mb-4">
+                      <span className="text-[10px] font-bold bg-indigo-50 border border-indigo-100/50 text-[#4f46e5] px-2.5 py-1 rounded-full">
+                        {product.category}
+                      </span>
+                      <span className="text-[10px] text-green-600 font-bold flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 bg-green-600 rounded-full animate-ping"></span>
+                        <span>متوفر تفعيل فوري</span>
+                      </span>
                     </div>
 
-                    <div className="space-y-0.5">
-                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-indigo-600 transition-colors leading-tight">
-                        {product.name}
-                      </h4>
-                      <p className="font-mono text-xs text-indigo-600 font-bold mt-1">
-                        السعر: <span className="text-sm font-black">{product.price.toFixed(2)} د.ب</span>
-                      </p>
+                    {/* App icon avatar and titles */}
+                    <div className="flex gap-4 mb-4">
+                      <div className="w-14 h-14 bg-indigo-50/70 border border-indigo-100/40 rounded-2xl flex items-center justify-center shrink-0 overflow-hidden">
+                        {product.image ? (
+                          <img
+                            src={product.image}
+                            alt={product.name}
+                            className="w-full h-full object-cover group-hover:scale-110 transition-transform"
+                          />
+                        ) : (
+                          <div className="text-center font-bold font-mono text-sm text-indigo-600 uppercase">
+                            {product.name.slice(0, 2)}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <h4 className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-indigo-600 transition-colors leading-tight">
+                          {product.name}
+                        </h4>
+                        <p className="font-mono text-xs text-indigo-600 font-bold mt-1">
+                          السعر: <span className="text-sm font-black">{currentPrice.toFixed(2)} د.ب</span>
+                        </p>
+                      </div>
                     </div>
-                  </div>
 
-                  <p className="text-xs text-slate-500 font-medium leading-relaxed mb-4 text-right">
-                    {product.description}
-                  </p>
-
-                  {/* Bullet features specifications */}
-                  <div className="space-y-1.5 bg-slate-50 border border-slate-100 rounded-2xl p-4 mb-5 max-h-36 overflow-y-auto">
-                    <span className="text-[9px] font-black text-indigo-600 uppercase tracking-wider block mb-1">مميزات وامتيازات التفعيل:</span>
-                    {product.features && product.features.length > 0 ? (
-                      product.features.map((feature, idx) => (
-                        <div key={idx} className="flex items-start gap-1.5 text-[10px] text-slate-600">
-                          <Check size={11} className="text-green-600 shrink-0 mt-0.5" />
-                          <span className="leading-snug">{feature}</span>
+                    {/* Dynamic Price Options Picker */}
+                    {hasOptions && (
+                      <div className="mb-4 text-right bg-indigo-50/20 p-2.5 rounded-2xl border border-indigo-100/30">
+                        <label className="text-[9px] font-bold text-[#4f46e5] block mb-2 uppercase tracking-wider">اختر الباقة / المدة:</label>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {product.priceOptions!.map((opt, idx) => (
+                            <button
+                              key={idx}
+                              onClick={() => setSelectedProductOptions(prev => ({ ...prev, [product.id]: idx }))}
+                              className={`py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all border leading-tight ${
+                                currentOptionIdx === idx
+                                  ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm shadow-indigo-100'
+                                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-700'
+                              }`}
+                            >
+                              <span className="block">{opt.label}</span>
+                              <span className="block mt-0.5 text-[8px] opacity-90">{opt.price} د.ب</span>
+                            </button>
+                          ))}
                         </div>
-                      ))
-                    ) : (
-                      <div className="flex items-start gap-1.5 text-[10px] text-slate-500">
-                        <Check size={11} className="text-green-600 shrink-0 mt-0.5" />
-                        <span>ضمان كامل طوال فترة الاشتراك المقررة</span>
                       </div>
                     )}
+
+                    <p className="text-xs text-slate-500 font-medium leading-relaxed mb-4 text-right">
+                      {product.description}
+                    </p>
+
+                  </div>
+
+                  {/* Footer adding card checkout details */}
+                  <div className="border-t border-slate-100 pt-4 flex gap-2 w-full mt-auto">
+                    <button
+                      onClick={() => handleAddToCart(product, currentOption?.label, currentPrice)}
+                      className="flex-1 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.97] text-white font-bold py-2.5 rounded-xl transition-all text-xs flex items-center justify-center gap-2 shadow-sm shadow-indigo-100"
+                      id={`btn-add-to-cart-${product.id}`}
+                    >
+                      <Plus size={13} />
+                      <span>أضف للسلة</span>
+                    </button>
+                    
+                    <a
+                      href={`https://wa.me/97337944904?text=${encodeURIComponent(`مرحباً Aloraibi.Store، أرغب في شراء اشتراك "${product.name}${currentOption ? ` (${currentOption.label})` : ''}" مباشرة عبر واتساب!`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 p-2.5 rounded-xl transition-all flex items-center justify-center"
+                      title="الطلب السريع عبر واتساب"
+                    >
+                      <Phone size={13} className="text-green-600" />
+                    </a>
                   </div>
                 </div>
-
-                {/* Footer adding card checkout details */}
-                <div className="border-t border-slate-100 pt-4 flex gap-2 w-full mt-auto">
-                  <button
-                    onClick={() => handleAddToCart(product)}
-                    className="flex-1 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.97] text-white font-bold py-2.5 rounded-xl transition-all text-xs flex items-center justify-center gap-2 shadow-sm shadow-indigo-100"
-                    id={`btn-add-to-cart-${product.id}`}
-                  >
-                    <Plus size={13} />
-                    <span>أضف للسلة</span>
-                  </button>
-                  
-                  <a
-                    href={`https://wa.me/97337944904?text=${encodeURIComponent(`مرحباً Aloraibi.Store، أرغب في شراء اشتراك "${product.name}" مباشرة عبر واتساب!`)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 p-2.5 rounded-xl transition-all flex items-center justify-center"
-                    title="الطلب السريع عبر واتساب"
-                  >
-                    <Phone size={13} className="text-green-600" />
-                  </a>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
 
       {/* DETAILED FEATURES BILLBOARD */}
       <section className="px-4 py-12 md:px-8 max-w-7xl mx-auto w-full border-t border-slate-100">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-right">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-right">
           <div className="bg-white border border-slate-100 p-6 rounded-3xl space-y-2 shadow-sm">
             <div className="text-indigo-600 text-lg">⚡</div>
             <h4 className="text-xs font-bold text-slate-900">توصيل سريع للغاية بالخلفية</h4>
@@ -550,27 +534,8 @@ export default function App() {
             <h4 className="text-xs font-bold text-slate-900">الضمان الكامل للمشترك الفردي</h4>
             <p className="text-[11px] text-slate-500 leading-relaxed">جميع اشتراكات برامج نتفليكس وكانفا ويوتيوب ويوروتراك مضمونة طوال فترة الاشتراك وفي حال حدوث خلل يتم التعويض في الحال.</p>
           </div>
-          <div className="bg-white border border-slate-100 p-6 rounded-3xl space-y-2 shadow-sm">
-            <div className="text-amber-500 text-lg">💬</div>
-            <h4 className="text-xs font-bold text-slate-900">دعم فني واستفسار بحريني متكامل</h4>
-            <p className="text-[11px] text-slate-500 leading-relaxed">رقم اتصال داخلي 37944904 وواتساب متاح طوال الـ 24 ساعة للإجابة عن أسئلتك قبل الشراء وبعد إتمام المعاملة بنجاح.</p>
-          </div>
         </div>
       </section>
-
-      {/* WHATSAPP SUPPORT BUTTON (FLOATING SHELF) */}
-      <div className="fixed bottom-6 right-6 z-40 animate-pulse hover:animate-none">
-        <a
-          href="https://wa.me/97337944904?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D9%85%D8%AA%D8%AC%D8%B1%20%D8%A7%D9%84%D8%B9%D8%B1%D9%8A%D8%A8%D9%8A%D8%8C%20%D9%84%D8%AF%D9%8I%20%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%AD%D9%88%D9%84%20%D8%A7%D9%84%D8%A7%D8%B4%D8%AA%D8%B1%D8%A7%D9%83%D8%A7%D8%AA"
-          target="_blank"
-          rel="noreferrer"
-          className="bg-green-600 hover:bg-green-500 hover:scale-105 text-white p-4 rounded-full flex items-center justify-center shadow-2xl transition-all"
-          title="تواصل الدعم الفني والمساعدة"
-          id="btn-whatsapp-floating"
-        >
-          <Phone size={24} className="fill-white stroke-none" />
-        </a>
-      </div>
 
       {/* INSTAGRAM ACCOUNT EMBED SECTION BELOW CATALOG */}
       <section className="px-4 py-8 bg-slate-50 border-t border-slate-100 text-center space-y-4">
@@ -599,21 +564,19 @@ export default function App() {
       <footer className="bg-slate-950 border-t border-slate-900 px-6 py-8 text-center text-xs text-slate-400 space-y-3 shrink-0">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           
-          <Logo size={52} theme="dark" />
-
-          {/* Secure Admin Control entry point */}
-          <button
-            onClick={() => setAdminOpen(true)}
-            className="text-[10px] text-slate-300 hover:text-indigo-400 bg-slate-900 border border-slate-800 px-3.5 py-1.5 rounded-xl transition-all flex items-center gap-2 font-bold cursor-pointer"
-            id="btn-admin-panel-trigger"
+          <div 
+            onClick={handleLogoClick} 
+            className="cursor-pointer hover:opacity-80 active:scale-95 transition-all duration-150 transform select-none"
+            title="انقر 5 مرات ممتالية لفتح لوحة التحكم"
           >
-            <Settings size={12} />
-            <span>لوحة تحكم المسؤول الخاص بالمتجر</span>
-          </button>
+            <Logo size={52} theme="dark" />
+          </div>
         </div>
 
-        <div className="border-t border-slate-900/40 pt-4 text-[10px]">
-          <p>© {new Date().getFullYear()} Aloraibi.Store. جميع الحقوق محفوظة لمتجر العريبي للاشتراكات الرقمية - البحرين 🇧🇭</p>
+        <div className="border-t border-slate-900/40 pt-4 text-[10px] select-none text-slate-400">
+          <p>
+            © {new Date().getFullYear()} <span className="underline decoration-indigo-650 tracking-wider">Aloraibi.Store</span>. جميع الحقوق محفوظة لمتجر العريبي للاشتراكات الرقمية - البحرين 🇧🇭
+          </p>
           <p className="text-slate-600 mt-1">تطوير وتفعيل ذكي وآمن بالاتصالات والدفع المحلي المباشر.</p>
         </div>
       </footer>
@@ -649,6 +612,12 @@ export default function App() {
             setAdminOpen(false);
             fetchProducts(); // Refresh products on closing just in case additions happened
             fetchCategories(); // Refresh categories on closing as well!
+            if (typeof window !== 'undefined') {
+              const url = new URL(window.location.href);
+              url.searchParams.delete('admin');
+              url.searchParams.delete('control');
+              window.history.replaceState({}, '', url.pathname + url.search);
+            }
           }}
         />
       )}

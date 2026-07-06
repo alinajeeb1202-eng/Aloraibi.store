@@ -1,7 +1,40 @@
 {
   "products": [],
-  "coupons": [],
+  "coupons": [
+    {
+      "id": "coup-1",
+      "code": "ALORAIBI",
+      "discount": 20
+    },
+    {
+      "id": "coup-2",
+      "code": "WELCOME",
+      "discount": 10
+    },
+    {
+      "id": "coup-3",
+      "code": "PROMO30",
+      "discount": 30
+    }
+  ],
   "orders": [],
   "users": [],
-  "categories": []
+  "categories": [
+    {
+      "id": "cat-1",
+      "name": "ادوات الذكاء الاصطناعي"
+    },
+    {
+      "id": "cat-2",
+      "name": "المونتاج"
+    },
+    {
+      "id": "cat-3",
+      "name": "التصميم"
+    },
+    {
+      "id": "cat-4",
+      "name": "الترفيه الرقمي"
+    }
+  ]
 }

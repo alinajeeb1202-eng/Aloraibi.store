@@ -11,6 +11,7 @@ export interface Product {
   category: string;
   image: string; // base64 string
   features: string[];
+  priceOptions?: { label: string; price: number }[];
 }
 
 export interface Coupon {

@@ -10,18 +10,22 @@ import { createServer as createViteServer } from "vite";
 import nodemailer from "nodemailer";
 import dotenv from "dotenv";
 import { fileURLToPath } from "url";
+import cors from "cors";
 
 dotenv.config();
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = 3000;
 
+// Enable Cross-Origin Resource Sharing (CORS) so external frontends (e.g., Netlify) can interact with this back-end
+app.use(cors());
+
 // Increase request size limits to accept large uploaded images (base64)
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
+
+// Serve src/assets as static assets so generated images can be loaded directly from DB
+app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
 
 // Path to JSON data store
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -37,56 +41,15 @@ interface DBStore {
 }
 
 // Preset categories
-const PRESET_CATEGORIES: any[] = [];
-
-// Preset products
-const PRESET_PRODUCTS = [
-  {
-    id: "prod-netflix",
-    name: "نتفليكس بريميوم 4K (شاشة خاصة)",
-    description: "حساب نتفليكس شاشة خاصة فائقة الوضوح UHD 4K جاهز للمشاهدة مع إمكانية قفل الشاشة برمز سري خاص بك والتصفح بدعم كامل للترجمة والمميزات.",
-    price: 4.5,
-    category: "ترفيه",
-    image: "", // empty so client can use pre-packaged premium SVGs / icons if empty
-    features: ["شاشة خاصة بك بالكامل", "دقة Ultra HD 4K فائقة الوضوح", "مقاوم للفصل والتعطيل والتبنيد", "يدعم الترجمة واللغة العربية بالكامل", "ضمان ذهبي طوال فترة الاشتراك"]
-  },
-  {
-    id: "prod-canva",
-    name: "كانفا برو (Canva Pro) رسمي على إيميلك",
-    description: "اشتراك رسمي ببرنامج كانفا للتصميم الشهير، يتيح لك الوصول لجميع الأدوات والقوالب المدفوعة وتصميم لوحاتك بكل سهولة وسرعة.",
-    price: 2.0,
-    category: "تصميم وإنتاجية",
-    image: "",
-    features: ["الوصول لـ 100+ مليون صورة وعنصر وتصميم", "ميزة إزالة خلفية الصور بضغطة زر واحدة", "تنزيل التصميمات بجودة عالية وملفات شفافة", "مساحة تخزين سحابية 1TB رسمية للبرنامج", "تضمين آمن وفعال على إيميلك الشخصي"]
-  },
-  {
-    id: "prod-youtube",
-    name: "يوتيوب بريميوم (YouTube Premium) رسمي",
-    description: "اشتراك يوتيوب بريميوم رسمي وحصري على إيميلك الخاص بدون إعلانات، يدعم التشغيل بالخلفية وتنزيل الفيديو ويوتيوب موسيقى (YT Music) مجاناً.",
-    price: 1.5,
-    category: "ترفيه",
-    image: "",
-    features: ["مشاهدة الفيديوهات بدون أي إعلانات نهائياً", "تشغيل الفيديوهات في الخلفية أثناء تصفح التطبيقات", "الوصول لتطبيق يوتيوب موسيقى (YouTube Music) بريميوم", "تنزيل الفيديوهات ومتابعتها بدون توفر اتصال بالإنترنت", "اشتراك نظامي وآمن 100%"]
-  },
-  {
-    id: "prod-spotify",
-    name: "سبوتيفاي بريميوم (Spotify Premium)",
-    description: "اشتراك سبوتيفاي العائلي الرسمي لتشغيل الموسيقى بأعلى جودة للاستمتاع بأغانيك المفضلة والبودكاست بدون انقطاع وبأرخص سعر بالبحرين.",
-    price: 1.2,
-    category: "ترفيه",
-    image: "",
-    features: ["تشغيل الموسيقى والبودكاست بدون إعلانات", "تحميل الأغاني والتشغيل أوفلاين بدون إنترنت", "تخطي الأغاني بشكل غير محدود ونقاوة صوت عالية", "اشتراك بريميوم رسمي مع عائلتك الخاصة", "دعم كامل لجميع الأجهزة والمنصات"]
-  },
-  {
-    id: "prod-chatgpt",
-    name: "اشتراك شات جي بي تي (ChatGPT Plus) مشترك",
-    description: "اشتراك الذكاء الاصطناعي الأقوى ChatGPT Plus (GPT-4o) في حساب مشترك يتيح لك الاستفادة من كافة مميزات التحليل والتوالد المتقدم للصور والنصوص.",
-    price: 5.5,
-    category: "أدوات ذكاء اصطناعي",
-    image: "",
-    features: ["الوصول الفوري والأقوى لموديل GPT-4o وتدريبه المتقدم", "تحليل وتوليد الصور مع DALL-E 3 بدقة ممتازة", "سرعة استجابة فائقة وتحليل متكامل للملفات والبرمجة", "القدرة على تصفح الويب والإجابات الأكثر دقة", "ضمان كامل والمبيعات مستمرة طوال المدة"]
-  }
+const PRESET_CATEGORIES: any[] = [
+  { id: "cat-1", name: "ادوات الذكاء الاصطناعي" },
+  { id: "cat-2", name: "المونتاج" },
+  { id: "cat-3", name: "التصميم" },
+  { id: "cat-4", name: "الترفيه الرقمي" }
 ];
+
+// Preset products - empty by default so user can add custom products without interference
+const PRESET_PRODUCTS: any[] = [];
 
 // Preset coupons
 const PRESET_COUPONS = [
@@ -95,6 +58,145 @@ const PRESET_COUPONS = [
   { id: "coup-3", code: "PROMO30", discount: 30 }
 ];
 
+// Ensure that database arrays exist without forcing legacy preset products back in
+function ensureRequiredItems(db: DBStore): DBStore {
+  if (!db) db = { products: [], coupons: [], orders: [], users: [], categories: [] };
+  if (!db.products) db.products = [];
+  if (!db.categories) db.categories = [];
+  if (!db.coupons) db.coupons = PRESET_COUPONS;
+  if (!db.orders) db.orders = [];
+  if (!db.users) db.users = [];
+
+  // Strip out any of the old default/preset product IDs so they vanish permanently as commanded by user
+  const LEGACY_PRESET_IDS = [
+    "prod-chatgpt-plus",
+    "prod-adobe-creative-cloud",
+    "prod-canva-pro",
+    "prod-capcut",
+    "prod-photoroom",
+    "prod-iptv",
+    "prod-youtube",
+    "prod-gemini"
+  ];
+  db.products = db.products.filter(p => !LEGACY_PRESET_IDS.includes(p.id));
+
+  const hasAICategory = db.categories.some(c => c.name === "ادوات الذكاء الاصطناعي" || c.id === "cat-1");
+  if (!hasAICategory) {
+    db.categories.push(PRESET_CATEGORIES[0]);
+  }
+
+  const hasMontageCategory = db.categories.some(c => c.name === "المونتاج" || c.id === "cat-2");
+  if (!hasMontageCategory) {
+    db.categories.push(PRESET_CATEGORIES[1]);
+  }
+
+  const hasDesignCategory = db.categories.some(c => c.name === "التصميم" || c.id === "cat-3");
+  if (!hasDesignCategory) {
+    db.categories.push(PRESET_CATEGORIES[2]);
+  }
+
+  const hasEntertainmentCategory = db.categories.some(c => c.name === "الترفيه الرقمي" || c.id === "cat-4");
+  if (!hasEntertainmentCategory) {
+    db.categories.push(PRESET_CATEGORIES[3]);
+  }
+
+  // Double-verify category exists with the exact name so filter works
+  const hasExactCategory = db.categories.some(c => c.name === "ادوات الذكاء الاصطناعي");
+  if (!hasExactCategory) {
+    db.categories.push({ id: "cat-1", name: "ادوات الذكاء الاصطناعي" });
+  }
+
+  const hasExactMontageCategory = db.categories.some(c => c.name === "المونتاج");
+  if (!hasExactMontageCategory) {
+    db.categories.push({ id: "cat-2", name: "المونتاج" });
+  }
+
+  const hasExactDesignCategory = db.categories.some(c => c.name === "التصميم");
+  if (!hasExactDesignCategory) {
+    db.categories.push({ id: "cat-3", name: "التصميم" });
+  }
+
+  const hasExactEntertainmentCategory = db.categories.some(c => c.name === "الترفيه الرقمي");
+  if (!hasExactEntertainmentCategory) {
+    db.categories.push({ id: "cat-4", name: "الترفيه الرقمي" });
+  }
+
+  return db;
+}
+
+// Firebase Cloud Storage resilience helper (sync store.json dynamically with Firestore)
+let cachedBackupDB: any = null;
+let lastFetchTime: number = 0;
+const CACHE_TTL_MS = 2000; // 2 seconds Cache TTL to minimize API overhead while ensuring dynamic real-time sync
+
+async function syncToCloudFirestore(data: DBStore) {
+  try {
+    const configPath = path.join(process.cwd(), "firebase-applet-config.json");
+    if (!fs.existsSync(configPath)) return;
+    const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+    const { projectId, apiKey } = config;
+    if (!projectId || !apiKey) return;
+
+    // Direct background update using Firestore REST API
+    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/store/main?updateMask.fieldPaths=data&key=${apiKey}`;
+    const payload = {
+      name: `projects/${projectId}/databases/(default)/documents/store/main`,
+      fields: {
+        data: {
+          stringValue: JSON.stringify(data)
+        }
+      }
+    };
+
+    const res = await fetch(url, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    if (res.ok) {
+      console.log("[Firebase Cloud Sync] Successfully backed up database store.json to Cloud Firestore!");
+    } else {
+      const errText = await res.text();
+      console.warn("[Firebase Cloud Sync] Failed to back up database store.json:", errText);
+    }
+  } catch (err) {
+    console.warn("[Firebase Cloud Sync] Firestore connection / writing error:", err);
+  }
+}
+
+async function loadFromCloudFirestore(forceRefresh: boolean = false): Promise<any | null> {
+  const now = Date.now();
+  if (!forceRefresh && cachedBackupDB && (now - lastFetchTime < CACHE_TTL_MS)) {
+    return cachedBackupDB;
+  }
+  try {
+    const configPath = path.join(process.cwd(), "firebase-applet-config.json");
+    if (!fs.existsSync(configPath)) return null;
+    const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+    const { projectId, apiKey } = config;
+    if (!projectId || !apiKey) return null;
+
+    console.log(`[Firebase Cloud Sync] Loading persistent database backup from Cloud Firestore (Force: ${forceRefresh})...`);
+    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/store/main?key=${apiKey}`;
+    const res = await fetch(url);
+    if (res.ok) {
+      const doc = await res.json();
+      const rawData = doc?.fields?.data?.stringValue;
+      if (rawData) {
+        const parsed = JSON.parse(rawData);
+        console.log("[Firebase Cloud Sync] Successfully loaded persistent database backup from Cloud Firestore!");
+        cachedBackupDB = parsed;
+        lastFetchTime = Date.now();
+        return parsed;
+      }
+    }
+  } catch (err) {
+    console.warn("[Firebase Cloud Sync] Error fetching cloud backup:", err);
+  }
+  return null;
+}
+
 // Helper to load db
 function loadDB(): DBStore {
   try {
@@ -102,45 +204,50 @@ function loadDB(): DBStore {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     if (!fs.existsSync(STORE_FILE)) {
-      const initialDB: DBStore = {
-        products: PRESET_PRODUCTS,
+      const initialDB = ensureRequiredItems({
+        products: [],
         coupons: PRESET_COUPONS,
         orders: [],
         users: [],
         categories: PRESET_CATEGORIES
-      };
+      });
       fs.writeFileSync(STORE_FILE, JSON.stringify(initialDB, null, 2), "utf8");
       return initialDB;
     }
     const content = fs.readFileSync(STORE_FILE, "utf8");
     const parsed = JSON.parse(content);
-    // Ensure all fields exist
-    return {
-      products: parsed.products || PRESET_PRODUCTS,
+    // Ensure all fields exist and merge/repair any missing presets
+    return ensureRequiredItems({
+      products: Array.isArray(parsed.products) ? parsed.products : [],
       coupons: parsed.coupons || PRESET_COUPONS,
       orders: parsed.orders || [],
       users: parsed.users || [],
       categories: parsed.categories || PRESET_CATEGORIES
-    };
+    });
   } catch (error) {
     console.error("Failed to load DB store. Returning presets.", error);
-    return {
-      products: PRESET_PRODUCTS,
+    return ensureRequiredItems({
+      products: [],
       coupons: PRESET_COUPONS,
       orders: [],
       users: [],
       categories: PRESET_CATEGORIES
-    };
+    });
   }
 }
 
 // Helper to save db
-function saveDB(data: DBStore) {
+async function saveDB(data: DBStore) {
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     fs.writeFileSync(STORE_FILE, JSON.stringify(data, null, 2), "utf8");
+    // Update local cache and timestamp immediately to keep read operations hot
+    cachedBackupDB = data;
+    lastFetchTime = Date.now();
+    // Sync to Cloud Firestore (awaits to ensure remote consistency)
+    await syncToCloudFirestore(data);
   } catch (error) {
     console.error("Failed to save DB store.", error);
   }
@@ -161,8 +268,27 @@ function verifyAdmin(req: express.Request, res: express.Response, next: express.
 // API ROUTES
 // ----------------------
 
+// Middleware to live-sync our local STORE_FILE with Firestore before handling API routes
+app.use("/api", async (req, res, next) => {
+  try {
+    // Avoid caching for modifications to guarantee immediate update consistency across instances
+    const isMutation = ["POST", "PUT", "DELETE", "PATCH"].includes(req.method);
+    const cloudData = await loadFromCloudFirestore(isMutation);
+    if (cloudData) {
+      const securedDB = ensureRequiredItems(cloudData);
+      if (!fs.existsSync(DATA_DIR)) {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+      }
+      fs.writeFileSync(STORE_FILE, JSON.stringify(securedDB, null, 2), "utf8");
+    }
+  } catch (err) {
+    console.warn("[Firebase Cloud Sync Middleware] Warning sync prefetch failed:", err);
+  }
+  next();
+});
+
 // 0. Custom Email/Password Auth System
-app.post("/api/auth/register", (req, res) => {
+app.post("/api/auth/register", async (req, res) => {
   const db = loadDB();
   const { name, email, password } = req.body;
 
@@ -194,7 +320,7 @@ app.post("/api/auth/register", (req, res) => {
   };
 
   db.users.push(newUser);
-  saveDB(db);
+  await saveDB(db);
 
   res.status(201).json({
     success: true,
@@ -208,7 +334,7 @@ app.post("/api/auth/register", (req, res) => {
   });
 });
 
-app.post("/api/auth/login", (req, res) => {
+app.post("/api/auth/login", async (req, res) => {
   const db = loadDB();
   const { email, password } = req.body;
 
@@ -231,7 +357,7 @@ app.post("/api/auth/login", (req, res) => {
 
   // Update last login
   user.lastLogin = new Date().toISOString();
-  saveDB(db);
+  await saveDB(db);
 
   res.json({
     success: true,
@@ -245,7 +371,7 @@ app.post("/api/auth/login", (req, res) => {
   });
 });
 
-app.post("/api/auth/sync-cart", (req, res) => {
+app.post("/api/auth/sync-cart", async (req, res) => {
   const db = loadDB();
   const { email, cart } = req.body;
 
@@ -260,7 +386,7 @@ app.post("/api/auth/sync-cart", (req, res) => {
   const userIndex = db.users.findIndex(u => u.email === normalizedEmail);
   if (userIndex !== -1) {
     db.users[userIndex].cart = Array.isArray(cart) ? cart : [];
-    saveDB(db);
+    await saveDB(db);
     return res.json({ success: true, message: "تم مزامنة السلة بنجاح" });
   }
 
@@ -298,7 +424,7 @@ app.get("/api/products", (req, res) => {
   res.json(db.products);
 });
 
-app.post("/api/products", verifyAdmin, (req, res) => {
+app.post("/api/products", verifyAdmin, async (req, res) => {
   const db = loadDB();
   const { name, description, price, category, image, features } = req.body;
   
@@ -317,11 +443,11 @@ app.post("/api/products", verifyAdmin, (req, res) => {
   };
 
   db.products.unshift(newProduct);
-  saveDB(db);
+  await saveDB(db);
   res.status(201).json(newProduct);
 });
 
-app.put("/api/products/:id", verifyAdmin, (req, res) => {
+app.put("/api/products/:id", verifyAdmin, async (req, res) => {
   const db = loadDB();
   const { id } = req.params;
   const { name, description, price, category, image, features } = req.body;
@@ -341,11 +467,11 @@ app.put("/api/products/:id", verifyAdmin, (req, res) => {
     features: Array.isArray(features) ? features : db.products[index].features
   };
 
-  saveDB(db);
+  await saveDB(db);
   res.json(db.products[index]);
 });
 
-app.delete("/api/products/:id", verifyAdmin, (req, res) => {
+app.delete("/api/products/:id", verifyAdmin, async (req, res) => {
   const db = loadDB();
   const { id } = req.params;
 
@@ -356,7 +482,7 @@ app.delete("/api/products/:id", verifyAdmin, (req, res) => {
     return res.status(404).json({ error: "المنتج غير موجود" });
   }
 
-  saveDB(db);
+  await saveDB(db);
   res.json({ success: true, message: "تم حذف المنتج بنجاح" });
 });
 
@@ -382,7 +508,7 @@ app.get("/api/coupons", verifyAdmin, (req, res) => {
   res.json(db.coupons);
 });
 
-app.post("/api/coupons", verifyAdmin, (req, res) => {
+app.post("/api/coupons", verifyAdmin, async (req, res) => {
   const db = loadDB();
   const { code, discount } = req.body;
 
@@ -402,16 +528,16 @@ app.post("/api/coupons", verifyAdmin, (req, res) => {
   };
 
   db.coupons.push(newCoupon);
-  saveDB(db);
+  await saveDB(db);
   res.status(201).json(newCoupon);
 });
 
-app.delete("/api/coupons/:id", verifyAdmin, (req, res) => {
+app.delete("/api/coupons/:id", verifyAdmin, async (req, res) => {
   const db = loadDB();
   const { id } = req.params;
 
   db.coupons = db.coupons.filter(c => c.id !== id);
-  saveDB(db);
+  await saveDB(db);
   res.json({ success: true, message: "تم حذف كوبون الخصم بنجاح" });
 });
 
@@ -421,7 +547,7 @@ app.get("/api/categories", (req, res) => {
   res.json(db.categories || PRESET_CATEGORIES);
 });
 
-app.post("/api/categories", verifyAdmin, (req, res) => {
+app.post("/api/categories", verifyAdmin, async (req, res) => {
   const db = loadDB();
   const { name } = req.body;
   
@@ -441,11 +567,11 @@ app.post("/api/categories", verifyAdmin, (req, res) => {
   };
 
   db.categories = [...cats, newCategory];
-  saveDB(db);
+  await saveDB(db);
   res.status(201).json(newCategory);
 });
 
-app.put("/api/categories/:id", verifyAdmin, (req, res) => {
+app.put("/api/categories/:id", verifyAdmin, async (req, res) => {
   const db = loadDB();
   const { id } = req.params;
   const { name } = req.body;
@@ -473,11 +599,11 @@ app.put("/api/categories/:id", verifyAdmin, (req, res) => {
   });
 
   db.categories = cats;
-  saveDB(db);
+  await saveDB(db);
   res.json(cats[index]);
 });
 
-app.delete("/api/categories/:id", verifyAdmin, (req, res) => {
+app.delete("/api/categories/:id", verifyAdmin, async (req, res) => {
   const db = loadDB();
   const { id } = req.params;
 
@@ -500,7 +626,7 @@ app.delete("/api/categories/:id", verifyAdmin, (req, res) => {
     return p;
   });
 
-  saveDB(db);
+  await saveDB(db);
   res.json({ success: true, message: "تم حذف القسم وتحديث المنتجات التابعة له بنجاح" });
 });
 
@@ -541,7 +667,7 @@ app.post("/api/orders", async (req, res) => {
   };
 
   db.orders.unshift(newOrder);
-  saveDB(db);
+  await saveDB(db);
 
   // Send Email Notification to Owner (ali.najeeb1202@gmail.com)
   const formattedProducts = products.map((p: any) => `- ${p.name} (عدد: ${p.quantity}) - السعر: ${p.price} د.ب`).join("\n");
@@ -665,7 +791,7 @@ app.get("/api/orders/track/:id", (req, res) => {
 });
 
 // Delete an order (Admin only)
-app.delete("/api/orders/:id", verifyAdmin, (req, res) => {
+app.delete("/api/orders/:id", verifyAdmin, async (req, res) => {
   try {
     const db = loadDB();
     const { id } = req.params;
@@ -684,7 +810,7 @@ app.delete("/api/orders/:id", verifyAdmin, (req, res) => {
       return res.status(404).json({ error: "الطلب المطلوب حذفه غير موجود في قاعدة سجلات المتجر" });
     }
 
-    saveDB(db);
+    await saveDB(db);
     return res.json({ success: true, message: "تم حذف الطلب بنجاح نهائياً" });
   } catch (error: any) {
     console.error("Error deleting order:", error);
@@ -693,7 +819,7 @@ app.delete("/api/orders/:id", verifyAdmin, (req, res) => {
 });
 
 // Update order status (Admin only)
-app.post("/api/orders/:id/status", verifyAdmin, (req, res) => {
+app.post("/api/orders/:id/status", verifyAdmin, async (req, res) => {
   const db = loadDB();
   const { id } = req.params;
   const { status } = req.body;
@@ -709,7 +835,7 @@ app.post("/api/orders/:id/status", verifyAdmin, (req, res) => {
   }
 
   db.orders[orderIndex].status = status;
-  saveDB(db);
+  await saveDB(db);
   res.json(db.orders[orderIndex]);
 });
 
@@ -781,6 +907,20 @@ app.get("/api/admin/stats", verifyAdmin, (req, res) => {
 // VITE DEV SERVER & STATIC ASSETS
 // ----------------------
 async function startServer() {
+  // Sync local store.json with Cloud Firestore backup on container startup to prevent dynamic data loss
+  try {
+    let cloudData = await loadFromCloudFirestore();
+    const securedDB = ensureRequiredItems(cloudData || loadDB());
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(STORE_FILE, JSON.stringify(securedDB, null, 2), "utf8");
+    await syncToCloudFirestore(securedDB);
+    console.log("[Firebase Cloud Sync] Successfully verified, stored and synchronized local store.json with Cloud Firestore on startup.");
+  } catch (err) {
+    console.error("[Firebase Cloud Sync] Failed to restore cloud database on startup:", err);
+  }
+
   if (process.env.NODE_ENV !== "production") {
     console.log("Booting Vite in development / middleware mode...");
     const vite = await createViteServer({
